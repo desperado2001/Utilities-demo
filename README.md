@@ -65,6 +65,10 @@ Set `REMOTE_LLM_URL` to the full approved chat-completions URL, plus `REMOTE_LLM
 
 ## Five-minute demonstration
 
+### Philippine fleet map
+
+The geographic fleet view includes an offline Philippine coastline and a close-up of illustrative city areas in Metro Manila, Bulacan, Cavite, Rizal, Laguna and Batangas. Up to 100 deterministic fictional site coordinates are generated. These are not actual Meralco substations or verified service boundaries. Select a marker (mouse, or Tab then Enter/Space) to update the selected site's telemetry and transformer view. Green indicates a sample within the learned baseline; orange indicates an ML anomaly. The ring identifies the selected site. Use the view buttons to switch between the Philippines and the close-up. No map tiles, credentials or internet connection are needed after installation. Coastline source and attribution are in [map data notes](frontend/src/data/README.md).
+
 1. Show the synthetic fleet; select 100 sites to demonstrate fleet scale.
 2. Select a site, orbit the 3D transformer, click its bushings or cooling radiator.
 3. Toggle a synthetic fault. Temperature, load and vibration change; actual CPU Isolation Forest flags the sample. Show its negative decision score.
