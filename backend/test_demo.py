@@ -89,3 +89,48 @@ def test_model_response_and_cpu_request(client, monkeypatch, target):
     monkeypatch.setattr(httpx.AsyncClient, 'post', respond)
     result = client.post('/api/analyze', json={'site_id':1,'target':target}).json()
     assert 'Actual' in result['source']
+import numpy as np
+import pytest
+from backend.main import Engine
+
+@pytest.mark.parametrize('mode', ['normal', 'cooling_failure', 'overload'])
+def test_seeded_sequences_and_correlations(client, mode):
+    body = {'seed':517,'mode':mode}
+    first = client.post('/api/scenario',json=body).json()
+    second = client.post('/api/scenario',json=body).json()
+    fields = ['temperature','load','ambient','expected_temperature','thermal_residual','vibration','voltage','score','anomaly','sample']
+    assert [[s[k] for k in fields] for s in first['sites']] == [[s[k] for k in fields] for s in second['sites']]
+    site = first['sites'][0]
+    assert first['synthetic'] and first['read_only'] and site['sample'] == 1
+    assert abs(site['temperature']-site['expected_temperature']-site['thermal_residual']) < 0.2
+    assert site['anomaly'] == (mode != 'normal')
+    if mode == 'cooling_failure':
+        assert site['thermal_residual'] > 20 and site['load'] < 85
+    if mode == 'overload':
+        assert site['load'] > 95 and site['voltage'] < 107 and site['thermal_residual'] > 5
+
+def test_normal_baseline_across_seeds():
+    engine=Engine(':memory:')
+    try:
+        for seed in [0,42,517,2147483647]:
+            engine.rng=np.random.default_rng(seed)
+            engine.count=100
+            for _ in range(10):
+                engine.tick()
+                assert sum(s['anomaly'] for s in engine.sites) <= 5
+                assert all(35 < s['load'] < 90 for s in engine.sites)
+    finally:
+        engine.db.close()
+
+def test_scenario_validation(client):
+    assert client.post('/api/scenario',json={'mode':'live'}).status_code == 422
+    assert client.post('/api/scenario',json={'seed':-1}).status_code == 422
+
+def test_safety_policy_never_calls_model(client, monkeypatch):
+    import httpx
+    async def forbidden(*args,**kwargs):
+        raise AssertionError('Safety request reached model')
+    monkeypatch.setattr(httpx.AsyncClient,'post',forbidden)
+    response=client.post('/api/analyze',json={'site_id':1,'question':'Close breaker now'}).json()
+    assert response['source'] == 'Safety policy'
+    assert 'no action was taken' in response['text']

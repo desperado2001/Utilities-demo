@@ -57,7 +57,7 @@ ollama pull qwen2.5:3b
 ollama run qwen2.5:3b
 ```
 
-Ollama normally serves on port 11434. Use “Ask local Qwen” in the dashboard. The response identifies actual local inference or explicitly labeled fallback. Check `ollama ps` to inspect processor use and measure response time on the actual laptop. Model download, installed runtime and live inference are separate from automated mocked integration tests. Latency and RAM usage have not been benchmarked on the presentation laptop. A 45-second default timeout protects the presentation flow; raise it if necessary. Close heavy applications before presenting.
+Ollama normally serves on port 11434. Use “Ask local Qwen” in the dashboard. The response identifies actual local inference or explicitly labeled fallback. Check `ollama ps` to inspect processor use and measure response time on the actual laptop. Model download, installed runtime and live inference are separate from automated mocked integration tests. The AgenticOps integration rehearsal measured approximately 14–29 seconds for warm CPU Qwen replies on this laptop; see the integration validation notes. This is not a latency guarantee. A 45-second default timeout protects the presentation flow; raise it if necessary. Close heavy applications before presenting.
 
 ## Central endpoint
 
@@ -87,3 +87,19 @@ npm --prefix frontend run build
 ```
 
 Tests cover actual ML response to synthetic faults, fleet bounds, missing sites, offline network blocking, persisted queue/recovery, unavailable inference fallback, and mocked local/remote API contracts. Frontend tests cover API failure and fleet aggregation. Live Ollama/approved remote inference and visual behavior require a rehearsal on the target laptop. See [validation notes](docs/VALIDATION.md).
+
+## AgenticOps command center (December 10, 2026)
+
+Open `/agenticops.html` on the same Vite server, or follow **Open AgenticOps command center** from the original dashboard. The imported GUI retains its navigation, charts, 3D reference view and Copilot. The executive workspace now includes live backend telemetry, seed/scenario controls, selected-site CPU Qwen inspection advice, and virtual WAN controls. The existing map and transformer demo remain available at `/`.
+
+The live workspace is authoritative for the synthetic backend state. Uploaded business-center names, GIS assets, KPI/loss estimates, storm controls, outages, reference charts, event stream and approval queue remain illustrative and are explicitly labeled. The reference storm switch does not change the backend scenario. Copilot always analyzes the selected **SIM Substation** from the live selector, including questions opened from reference assets; reference asset IDs are not actual backend assets. Splunk, DSDL, SOAR and SSO are not connected. Approval controls display a review-only notice and cannot dispatch or operate anything.
+
+`POST /api/scenario` accepts `{ "seed": 42, "mode": "normal" }`; modes are `normal`, `cooling_failure`, and `overload`. It resets the pseudo-random generator, sample counter and manual fault toggles, while preserving fleet size, WAN state and persisted outbox history. Sensor values repeat for the same seed, mode, fleet size and sequence of ticks/control operations. Wall-clock timestamps, event UUIDs and accumulated queue totals do not repeat. The two-second background clock continues after reset.
+
+Ambient conditions and load evolve smoothly with bounded noise. Expected temperature is `ambient + 15 + 0.006 * load²`; observed temperature includes sensor noise and scenario effects. Cooling failure adds thermal excess and vibration at SIM 001; overload adds correlated loading, thermal excess, voltage sag and vibration there. These equations and amplitudes are illustrative engineering assumptions, not calibrated transformer physics. Actual CPU Isolation Forest scores thermal residual, load, vibration and voltage against a synthetic training set. Scores are not calibrated fault probabilities or severity estimates.
+
+The same backend `/api/analyze` endpoint serves both dashboards. Local requests use installed Ollama Qwen with `num_gpu=0`; the API returns the exact telemetry captured for that inference separately from generated advice. Unavailable inference remains explicitly labeled fallback. Operational verb requests are blocked deterministically before model invocation. This conservative word filter is a demo policy, not a natural-language security classifier. There are no equipment-control or playbook-execution tools behind the assistant. Treat generated advice as unverified; small local models can misinterpret readings and scores.
+
+For concurrent demos, set `DEMO_BACKEND_URL` before starting Vite to override its default `http://127.0.0.1:8000` proxy, and select a matching backend port. This variable belongs to the Vite server process, not browser configuration. Use a separate `DEMO_DB` for rehearsal if you want to preserve another session's event history.
+
+See [AgenticOps integration and validation](docs/AGENTICOPS_INTEGRATION.md) for exact checks, source fingerprint and limitations.

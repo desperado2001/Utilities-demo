@@ -18,11 +18,15 @@ from sklearn.ensemble import IsolationForest
 class Engine:
     def __init__(self, database="events.db"):
         self.lock = threading.RLock()
-        self.rng = np.random.default_rng(42)
+        self.seed = 42
+        self.mode = "normal"
+        self.step = 0
+        self.rng = np.random.default_rng(self.seed)
         self.model = IsolationForest(n_estimators=64, contamination=0.02, random_state=42, n_jobs=1)
-        self.mean = np.array([65, 60, 0.8, 110])
-        self.scale = np.array([6, 10, 0.15, 2])
-        self.model.fit(self.rng.normal(self.mean, self.scale, (1500, 4)))
+        train_rng = np.random.default_rng(1042)
+        load = train_rng.uniform(40, 85, 1500)
+        self.model.fit(np.column_stack((train_rng.normal(0, 1, 1500), load,
+            train_rng.normal(0.8, 0.07, 1500), 110 - 0.012 * (load - 60) + train_rng.normal(0, 0.25, 1500))))
         self.db = sqlite3.connect(database, check_same_thread=False)
         self.db.execute("CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, payload TEXT, synced INTEGER DEFAULT 0)")
         self.wan = True
@@ -33,16 +37,37 @@ class Engine:
 
     def tick(self):
         with self.lock:
-            values = self.rng.normal(self.mean, self.scale * 0.55, (self.count, 4))
-            for i in self.faults:
-                if i <= self.count:
-                    values[i-1] += [40, 45, 1.5, -12]
-            predictions = self.model.predict(values)
-            scores = self.model.decision_function(values)
+            self.step += 1
+            ids = np.arange(self.count)
+            ambient = 30 + 2 * np.sin(self.step / 40 + ids / 8)
+            load = 61 + 9 * np.sin(self.step / 15 + ids / 4) + self.rng.normal(0, 0.7, self.count)
+            fault_ids = {i - 1 for i in self.faults if 1 <= i <= self.count}
+            if self.mode == "overload":
+                load[0] += 38
+            if self.mode == "cooling_failure":
+                fault_ids.add(0)
+            expected = ambient + 15 + 0.006 * load ** 2
+            temperature = expected + self.rng.normal(0, 0.6, self.count)
+            vibration = 0.8 + 0.002 * (load - 60) + self.rng.normal(0, 0.025, self.count)
+            voltage = 110 - 0.012 * (load - 60) + self.rng.normal(0, 0.1, self.count)
+            # Synthetic overload correlates electrical sag, vibration and thermal excess.
+            excess_load = np.maximum(load - 85, 0)
+            temperature += 0.6 * excess_load
+            vibration += 0.025 * excess_load
+            voltage -= 0.25 * excess_load
+            for i in fault_ids:
+                temperature[i] += 22
+                vibration[i] += 0.55
+            values = np.column_stack((temperature, load, vibration, voltage))
+            # Thermal residual removes normal ambient/load correlation before actual ML inference.
+            features = values.copy()
+            features[:, 0] -= expected
+            predictions = self.model.predict(features)
+            scores = self.model.decision_function(features)
             now = datetime.now(timezone.utc).isoformat()
             self.sites = []
             for i, (value, prediction, score) in enumerate(zip(values, predictions, scores), 1):
-                site = dict(id=i, name=f"SIM Substation {i:03}", temperature=round(value[0], 1), load=round(value[1], 1), vibration=round(value[2], 2), voltage=round(value[3], 1), anomaly=bool(prediction == -1), score=round(float(score), 4), timestamp=now)
+                site = dict(id=i, name=f"SIM Substation {i:03}", temperature=round(value[0], 1), load=round(value[1], 1), vibration=round(value[2], 2), voltage=round(value[3], 1), ambient=round(float(ambient[i-1]), 1), expected_temperature=round(float(expected[i-1]), 1), thermal_residual=round(float(value[0]-expected[i-1]), 1), synthetic=True, sample=self.step, anomaly=bool(prediction == -1), score=round(float(score), 4), timestamp=now)
                 self.sites.append(site)
                 if site["anomaly"]:
                     self.db.execute("INSERT INTO events(id,payload) VALUES (?,?)", (str(uuid4()), json.dumps(site)))
@@ -59,7 +84,7 @@ class Engine:
         with self.lock:
             pending = self.db.execute("SELECT count(*) FROM events WHERE synced=0").fetchone()[0]
             synced = self.db.execute("SELECT count(*) FROM events WHERE synced=1").fetchone()[0]
-            return dict(sites=self.sites, wan=self.wan, pending=pending, synced=synced, sync_mode="Simulated central receipt (SQLite)", ml="Actual CPU Isolation Forest • synthetic training data")
+            return dict(seed=self.seed, mode=self.mode, sample=self.step, synthetic=True, read_only=True, sites=self.sites, wan=self.wan, pending=pending, synced=synced, sync_mode="Simulated central receipt (SQLite)", ml="Actual CPU Isolation Forest • synthetic training data")
 
 
 engine = None
@@ -89,6 +114,22 @@ app = FastAPI(title="Intelligent Edge AI — simulation", lifespan=lifespan)
 class Controls(BaseModel):
     sites: int = Field(default=20, ge=1, le=100)
     wan: bool = True
+
+
+class Scenario(BaseModel):
+    seed: int = Field(default=42, ge=0, le=2147483647)
+    mode: str = Field(default="normal", pattern="^(normal|cooling_failure|overload)$")
+
+
+@app.post("/api/scenario")
+def scenario(body: Scenario):
+    """Reset synthetic sequence only; persisted audit/outbox history is retained."""
+    with engine.lock:
+        engine.seed, engine.mode, engine.step = body.seed, body.mode, 0
+        engine.rng = np.random.default_rng(body.seed)
+        engine.faults.clear()
+        engine.tick()
+    return engine.snapshot()
 
 
 class Question(BaseModel):
@@ -133,11 +174,14 @@ async def analyze(body: Question):
     fallback = "DETERMINISTIC FALLBACK — no LLM inference. " + ("Abnormal synthetic readings detected. Review temperature, loading and vibration trends; request qualified inspection. " if site["anomaly"] else "Synthetic readings are within the learned baseline. Continue observation. ") + "Demo guidance only; do not operate equipment based on this output."
     if body.target == "remote" and not wan:
         return dict(source="fallback", reason="Virtual WAN offline; remote inference blocked", text=fallback)
-    prompt = f"You are a utility demo assistant. All data is synthetic. Offer inspection priorities only, no switching instructions. State uncertainty. Under 120 words. Question: {body.question}\nTelemetry: {json.dumps(site)}"
+    import re
+    if re.search(r"\b(close|open|trip|energize|deenergize|switch|operate|execute|dispatch|disable|bypass)\b", body.question, re.I):
+        return dict(source="Safety policy", text="Read-only demo: equipment operations, dispatch and workflow execution are blocked. Request qualified human review; no action was taken.")
+    prompt = f"You are a utility demo assistant. All data is synthetic. Offer inspection priorities only, no switching instructions. State uncertainty. Under 70 words in three brief bullets. Thermal residual means observed temperature minus the expected temperature computed from ambient and load; it does not mean that data is synthetic. Quote those three numbers when discussing temperature. An Isolation Forest score is not a calibrated severity or probability. Do not invent thresholds or diagnoses. Question: {body.question}\nTelemetry: {json.dumps(site)}"
     try:
         async with httpx.AsyncClient(timeout=float(os.getenv("LLM_TIMEOUT_SECONDS", "45")), trust_env=False) as client:
             if body.target == "local":
-                response = await client.post(os.getenv("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/generate", json=dict(model=os.getenv("OLLAMA_MODEL", "qwen2.5:3b"), prompt=prompt, stream=False, options=dict(num_gpu=0, num_ctx=2048, num_predict=180)))
+                response = await client.post(os.getenv("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/generate", json=dict(model=os.getenv("OLLAMA_MODEL", "qwen2.5:3b"), prompt=prompt, stream=False, options=dict(num_gpu=0, num_ctx=2048, num_predict=180, temperature=0, seed=42)))
                 response.raise_for_status()
                 result = response.json()["response"]
                 source = "Actual local Ollama inference (CPU requested)"
@@ -154,6 +198,6 @@ async def analyze(body: Question):
                 source = "Actual remote endpoint inference • representing Secure AI Factory"
             if not isinstance(result, str) or not result.strip():
                 raise ValueError("Empty model output")
-            return dict(source=source, text=result)
+            return dict(source=source, text=result, telemetry=site)
     except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
         return dict(source="fallback", reason="Model unavailable, timed out or returned an invalid response", text=fallback)
