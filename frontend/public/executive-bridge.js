@@ -38,7 +38,7 @@
     </div>
     <section class="exec-card" style="margin-top:16px"><h2>Selected substation — observed and expected temperature</h2><div id="exec-trend"></div><p class="exec-subtle">Only samples actually received in this browser session; history clears on scenario reset or backend restart. Blue = observed; green = expected.</p></section>
     <section class="exec-card" style="margin-top:16px"><h2>Current synthetic fleet telemetry</h2><div class="exec-scroll"><table><thead><tr><th>Substation</th><th>Temperature C</th><th>Expected C</th><th>Residual C</th><th>Load %</th><th>ML score</th><th>Assessment</th></tr></thead><tbody id="exec-rows"></tbody></table></div></section>
-    <p class="exec-subtle">All executive metrics are computed from /api/state. Loss, SAIDI, customers interrupted and outage probabilities are not supplied by this engine and are not shown. Reference franchise/time filters apply only to other illustrative pages. Weather remains separately sourced external context.</p>
+    <p class="exec-subtle">All executive metrics are computed from /api/state. Loss, SAIDI, customers interrupted and outage probabilities are not supplied by this engine and are not shown. Weather remains separately sourced external context.</p>
    </div>`;
   const el=id=>host.querySelector('#'+id);
   const store=window.utilityState;

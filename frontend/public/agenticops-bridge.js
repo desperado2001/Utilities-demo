@@ -12,12 +12,14 @@
   window.utilityBridge = {
     async ask(question) {
       const selected=store.getState().selected;
+      const requestedName=store.getState().snapshot?.sites.find(site=>site.id===selected)?.name || `Asset ${selected}`;
       const result = await api('analyze', {site_id:selected, target:'local', question});
       const s=result.telemetry;
+      const identity=s?.name || requestedName;
       const evidence=s ? `Sample ${s.sample}: observed ${s.temperature} C; expected ${s.expected_temperature} C; residual ${s.thermal_residual} C; load ${s.load}%; ML score ${s.score}.\n\n` : '';
       return {id:`LIVE-${Date.now()}`, role:'assistant', timestamp:new Date().toLocaleTimeString(),
         agentName:result.source, guardrailStatus:'VERIFIED_READ_ONLY', toolTraces:[],
-        content:`SYNTHETIC SITE ${selected} · Inspection advice only\n\n${evidence}${result.reason || ''}\n${result.text}`};
+        content:`SYNTHETIC ASSET ${identity} · Inspection advice only\n\n${evidence}${result.reason || ''}\n${result.text}`};
     }
   };
   document.addEventListener('DOMContentLoaded', () => {
@@ -36,15 +38,15 @@
       <h1>Meralco AgenticOps — live edge intelligence</h1>
       <p>Actual CPU Isolation Forest and local Ollama bridge. <a href="/">Open existing digital twin &amp; Philippine fleet map</a></p>
       <div class="live-card"><label>Seed <input id="live-seed" type="number" min="0" max="2147483647" value="42"></label>
-      <label>Repeatable scenario <select id="live-mode"><option value="normal">Normal</option><option value="cooling_failure">Cooling failure at SIM 001</option><option value="overload">Overload at SIM 001</option></select></label>
+      <label>Repeatable scenario <select id="live-mode"><option value="normal">Normal</option><option value="cooling_failure">Cooling failure at first asset</option><option value="overload">Overload at first asset</option></select></label>
       <button id="live-reset">Reset sequence</button><button id="live-wan">Toggle simulated WAN</button>
       <p id="live-status" role="status">Connecting…</p><p id="live-error" role="alert"></p>
-      <p>Reset reproduces sensor values by seed and sample number; the two-second clock continues. Fault modes affect SIM 001. Existing outbox history is retained.</p></div>
-      <div class="live-card"><label>Selected synthetic substation <select id="live-site"></select></label>
+      <p>Reset reproduces sensor values by seed and sample number; the two-second clock continues. Fault modes affect the first asset in the catalog. Existing outbox history is retained.</p></div>
+      <div class="live-card"><label>Selected fictional asset <select id="live-site"></select></label>
       <div class="scroll"><table><thead><tr><th>Site</th><th>Load %</th><th>Ambient °C</th><th>Expected / observed °C</th><th>Residual °C</th><th>ML score</th><th>Assessment</th></tr></thead><tbody id="live-rows"></tbody></table></div></div>
       <div class="live-card"><label>Inspection question <input id="live-question" maxlength="1500" size="55" value="Explain this site's thermal residual and inspection priorities."></label>
       <button id="live-ask">Ask local Qwen (CPU)</button><p id="live-answer" aria-live="polite"></p></div>
-      <p>The executive command, fleet selection and telemetry table share this backend snapshot. Other navigation pages retain labeled reference scenarios. Splunk / DSDL / SOAR / SSO are simulations; approval buttons never execute actions.</p>`;
+      <p>The executive command, fleet selection and telemetry table share this backend snapshot. All operational dashboards use this same synthetic fleet. Splunk / DSDL / SOAR / SSO are simulations; approval buttons never execute actions.</p>`;
     // Keep live intelligence inside the uploaded executive workspace, including after navigation.
     const attach = () => {
       const slot = document.getElementById('utility-slot');
@@ -56,7 +58,7 @@
     new MutationObserver(attach).observe(document.getElementById('root'), {childList:true,subtree:true});
     attach();
     const ribbon=document.createElement('div');
-    ribbon.textContent='SYNTHETIC SUBSTATIONS + LIVE REGIONAL WEATHER / READ-ONLY - Splunk, SOAR, SSO and non-live panels are illustrative. No operations executed.';
+    ribbon.textContent='SYNTHETIC SUBSTATIONS + LIVE REGIONAL WEATHER / READ-ONLY - No Splunk, SOAR, SSO or equipment-control connections. No operations executed.';
     ribbon.style.cssText='position:sticky;top:0;z-index:60;background:#fff3d8;color:#654100;padding:8px 16px;font:12px system-ui;text-align:center';
     document.body.prepend(ribbon);
     const el = id => document.getElementById(id);

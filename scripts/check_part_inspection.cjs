@@ -1,0 +1,52 @@
+const {chromium}=require('playwright');const fs=require('fs');
+const base=process.env.DEMO_BROWSER_URL||'http://127.0.0.1:5180';
+(async()=>{const browser=await chromium.launch({headless:true,channel:'msedge'});
+ try{
+ const page=await browser.newPage({viewport:{width:1440,height:1100}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(base+'/agenticops.html');await page.locator('#exec-status').filter({hasText:'TX-QC-4412'}).waitFor();
+ if(await page.getByText(/SIM Substation/).count())throw Error('Generic SIM identity remains visible');
+ await page.locator('nav').getByText('3D Grid Digital Twin',{exact:true}).click();const frame=page.frameLocator('#asset-twin-frame');
+ const canvas=frame.locator('canvas');await canvas.waitFor();await canvas.evaluate(node=>node.dataset.checkIdentity='same-scene');
+ const size=await canvas.boundingBox();
+ const clicks={radiator:[.44,.60],bushing:[.50,.30],cabinet:[.59,.47],foundation:[.50,.76],tank:[.52,.55]};const clicked=[];
+ for(const [part,[x,y]] of Object.entries(clicks)){
+  await frame.getByRole('button',{name:part==='tank'?'Cooling radiator':'Transformer tank',exact:true}).click();
+  await canvas.click({position:{x:size.width*x,y:size.height*y}});
+  await frame.locator(`.part-twin[data-part="${part}"]`).waitFor();clicked.push(part);
+ }
+ await frame.getByRole('button',{name:'Cooling radiator',exact:true}).click();
+ await page.request.post(base+'/api/scenario',{data:{seed:42,mode:'cooling_failure'}});
+ await page.waitForFunction(()=>window.utilityState.getState().snapshot.mode==='cooling_failure');
+ await frame.getByTestId('part-status').filter({hasText:'Asset ML anomaly'}).waitFor();
+ const expected=await page.evaluate(()=>window.utilityState.getState().snapshot.sites[0].thermal_residual);
+ if(await frame.locator('[data-field="thermal_residual"]').textContent()!==`${expected} C`)throw Error('Part health is not tied to selected asset reading');
+ if(await canvas.getAttribute('data-check-identity')!=='same-scene')throw Error('Telemetry rebuilt the renderer');
+ await frame.locator('#twin-site').selectOption('2');
+ await page.waitForFunction(()=>window.utilityState.getState().selected===2);
+ await frame.locator('.part-twin[data-site="2"]').waitFor();
+ if(await frame.locator('.part-twin').getAttribute('data-part')!=='radiator')throw Error('Changing asset discarded selected component');
+ await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'output/restored-part-inspection.png',fullPage:true});
+ await page.locator('nav').getByText('Asset Health & Catalog',{exact:true}).click();
+ await page.locator('#operations-assets').waitFor({state:'visible'});
+ const row=page.locator('#operations-assets tr').filter({hasText:'TX-PG-4413'});
+ await row.getByRole('button',{name:'Record inspection review'}).click();
+ await page.locator('nav').getByText('Inspection Review & Events',{exact:true}).click();
+ await page.locator('#operations-governance').getByText('TX-PG-4413',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Mark reviewed (local only)'}).click();
+ await page.locator('#operations-governance').getByText('Reviewed',{exact:true}).waitFor();
+ await page.locator('nav').getByText('Load & Thermal Analytics',{exact:true}).click();
+ await page.locator('#operations-loss').getByText('TX-PG-4413 · Pasig',{exact:true}).waitFor();
+ await page.locator('nav').getByText('Outage & Weather Ops',{exact:true}).click();
+ await page.locator('#operations-outages').getByText(/Actual utility outages/).waitFor();
+ await page.locator('nav').getByText('Executive Command',{exact:true}).click();
+ await page.locator('#exec-site-name').filter({hasText:'TX-PG-4413'}).waitFor();
+ await page.locator('nav').getByText('Asset Health & Catalog',{exact:true}).click();
+ await page.locator('#operations-assets tr').filter({hasText:'TX-QC-4412'}).getByRole('button',{name:'Inspect in 3D'}).click();
+ await page.frameLocator('#asset-twin-frame').locator('.part-twin[data-site="1"]').waitFor();
+ await page.goto(base+'/');await page.locator('.part-twin canvas').waitFor();
+ await page.getByRole('button',{name:'High voltage bushing',exact:true}).click();
+ await page.locator('.part-twin[data-part="bushing"] [data-field="voltage"]').waitFor();
+ const result={meshClicks:clicked,healthSynced:true,rendererRetained:true,selectionRetained:true,otherDashboards:true,localReviewOnly:true,originalDemoPartInspection:true,browserErrors:errors};
+ if(errors.length)throw Error(errors.join('\n'));fs.writeFileSync('output/part-inspection-check.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

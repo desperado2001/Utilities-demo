@@ -88,37 +88,68 @@ npm --prefix frontend run build
 
 Tests cover actual ML response to synthetic faults, fleet bounds, missing sites, offline network blocking, persisted queue/recovery, unavailable inference fallback, and mocked local/remote API contracts. Frontend tests cover API failure and fleet aggregation. Live Ollama/approved remote inference and visual behavior require a rehearsal on the target laptop. See [validation notes](docs/VALIDATION.md).
 
-## AgenticOps command center (December 10, 2026)
+## AgenticOps command center
 
-Open `/agenticops.html` on the same Vite server, or follow **Open AgenticOps command center** from the original dashboard. The imported GUI retains its navigation, 3D reference view and Copilot. Its executive view now uses the shared backend fleet instead of the original scripted KPIs and assets. The executive workspace now includes live backend telemetry, seed/scenario controls, selected-site CPU Qwen inspection advice, and virtual WAN controls. The existing map and transformer demo remain available at `/`.
+Open `/agenticops.html` on the Vite server, or follow **Open AgenticOps command center** from the original dashboard. All operational pages now share the same backend fleet and selected asset. The original demo at `/` remains available and uses the same asset catalog and reusable part-inspection component.
 
-The executive command and live workspace share one authoritative synthetic backend state and selected site. Other reference pages retain illustrative business-center names, KPI/loss estimates, storm controls, outages, event streams and approval queues. The reference storm switch does not change the backend scenario. Copilot always analyzes the selected **SIM Substation** from the live selector, including questions opened from reference assets; reference asset IDs are not actual backend assets. Splunk, DSDL, SOAR and SSO are not connected. Approval controls display a review-only notice and cannot dispatch or operate anything.
+| Page | Current behavior |
+| --- | --- |
+| Executive Command | Actual synthetic fleet and anomaly counts, selected temperatures/residual, queue/WAN state, offline geographic map, received-sample chart and telemetry table |
+| 3D Grid Digital Twin | Clickable transformer tank, cooling radiator, bushings, cabinet and foundation; health/evidence panel tied to selected asset |
+| Load & Thermal Analytics | Actual loading, expected/observed temperature, thermal residual, voltage and ML scores; no fabricated loss/recovery figures |
+| Outage & Weather Ops | Live regional weather plus actual virtual WAN/outbox status and ML anomalies; no invented outages, customers interrupted, restoration times or storm probabilities |
+| Asset Health & Catalog | Shared asset IDs, locations, feeder/substation relationships; inspect in 3D or record a local inspection review |
+| Inspection Review & Events | Browser-only review records and received anomalous samples; SQLite outbox totals are shown separately |
 
-`POST /api/scenario` accepts `{ "seed": 42, "mode": "normal" }`; modes are `normal`, `cooling_failure`, and `overload`. It resets the pseudo-random generator, sample counter and manual fault toggles, while preserving fleet size, WAN state and persisted outbox history. Sensor values repeat for the same seed, mode, fleet size and sequence of ticks/control operations. Wall-clock timestamps, event UUIDs and accumulated queue totals do not repeat. The two-second background clock continues after reset.
+Inspection reviews clear on browser reload. Marking a review records a local decision only. There are no dispatch, SOAR, SSO, Splunk, message-sending or equipment-control connections. Unsupported AHI, RUL, loss, recovery and outage probability figures from the uploaded design have been removed from active pages.
 
-Ambient conditions and load evolve smoothly with bounded noise. Expected temperature is `ambient + 15 + 0.006 * load²`; observed temperature includes sensor noise and scenario effects. Cooling failure adds thermal excess and vibration at SIM 001; overload adds correlated loading, thermal excess, voltage sag and vibration there. These equations and amplitudes are illustrative engineering assumptions, not calibrated transformer physics. Actual CPU Isolation Forest scores thermal residual, load, vibration and voltage against a synthetic training set. Scores are not calibrated fault probabilities or severity estimates.
+### Asset identities and map
 
-The same backend `/api/analyze` endpoint serves both dashboards. Local requests use installed Ollama Qwen with `num_gpu=0`; the API returns the exact telemetry captured for that inference separately from generated advice. Unavailable inference remains explicitly labeled fallback. Operational verb requests are blocked deterministically before model invocation. This conservative word filter is a demo policy, not a natural-language security classifier. There are no equipment-control or playbook-execution tools behind the assistant. Treat generated advice as unverified; small local models can misinterpret readings and scores.
+`frontend/src/data/asset-registry.json` is the shared 100-asset catalog read by the backend and original frontend map. For example, asset 1 is **TX-QC-4412 · Diliman**, associated with **SUB-DILIMAN-01** and **FDR-DILIMAN-01**. Numeric internal site IDs remain stable for API compatibility. IDs follow the uploaded dashboard's style; all assets and coordinates are fictional, not verified Meralco infrastructure.
 
-For concurrent demos, set `DEMO_BACKEND_URL` before starting Vite to override its default `http://127.0.0.1:8000` proxy, and select a matching backend port. This variable belongs to the Vite server process, not browser configuration. Use a separate `DEMO_DB` for rehearsal if you want to preserve another session's event history.
+The existing 20 city-area anchors and deterministic offsets are preserved. `frontend/src/locations.js` supplies the fictional positions. Regenerate catalog/map assets after changing them:
 
-See [AgenticOps integration and validation](docs/AGENTICOPS_INTEGRATION.md) for exact checks, source fingerprint and limitations.
+```powershell
+node scripts/create_asset_registry.mjs
+node scripts/export_fleet_map.mjs
+```
 
-## Live regional weather
+Changing catalog identities does not rewrite historical SQLite event payloads. Current pages use the current catalog; the outbox retains its history.
 
-Executive Command and Outage & Weather Ops now include live external weather for eight public Metro Manila city centres, using the server-side `GET /api/weather?location=quezon_city` bridge to [Open-Meteo](https://open-meteo.com/en/docs). Readings include temperature, relative humidity, precipitation, wind, gusts and WMO weather condition. These are current **weather-model estimates**, not actual substation sensor measurements, official PAGASA alerts or live radar. Source/model time and fetch time appear in Asia/Manila time. City selection is independent of the synthetic fleet and reference franchise filter.
+### 3D component inspection
 
-Each location is cached for ten minutes; failed refreshes retry no more than once per minute. The UI distinguishes current, stale and unavailable responses. Cached readings retain their original timestamps. No random fallback weather is generated. Only eight allowlisted public coordinates are sent to the provider; no utility telemetry or user question is transmitted. Real internet is required even when the demo's simulated WAN is offline. Synthetic scenarios remain seeded and unchanged by real weather.
+In **3D Grid Digital Twin**, select an asset and click directly on a component. The selected part glows blue and its panel shows associated asset readings. Drag to orbit; scroll to zoom. Accessible part buttons provide the same selection when using a keyboard or if WebGL is unavailable. Telemetry updates do not rebuild the renderer or reset its camera/selected part.
 
-The default public endpoint is suitable for evaluation/prototyping under the [provider's current pricing terms](https://open-meteo.com/en/pricing). For commercial deployment or promotional use, configure a licensed `OPEN_METEO_API_KEY` in the backend process; this switches to the dedicated customer endpoint and keeps the key out of the browser. No subscription was purchased or key supplied. Attribution is displayed in the weather card. Restart the backend after configuration changes; `.env` is not loaded automatically.
+Temperature, residual and loading are asset-level synthetic measurements. The radiator panel exposes thermal evidence; bushing inspection exposes electrical evidence. Cabinet and foundation condition are explicitly **not assessed** because no component sensors exist. An asset ML anomaly is not a confirmed component fault. Both the AgenticOps 3D page and original demo use the same `Twin.jsx` implementation. `twin.html` is a separate Vite build entry embedded in the AgenticOps tab; it subscribes to the parent's shared state without another telemetry poll.
 
+### Shared telemetry and CPU AI
 
-## Unified executive state
+`POST /api/scenario` accepts `{ "seed": 42, "mode": "normal" }`; modes are `normal`, `cooling_failure`, and `overload`. It resets the pseudo-random generator, sample counter and manual fault toggles, preserving fleet size, WAN and outbox history. Fault modes affect the first catalog asset. Values repeat for the same seed/mode/fleet/sequence of ticks and controls; wall-clock timestamps, UUIDs and cumulative queue totals do not repeat.
 
-Executive Grid Intelligence Command, the live telemetry table, both site selectors, executive map markers and Copilot selection now use one browser state populated only by `/api/state` and existing scenario/control responses. Executive cards show actual synthetic fleet size, current ML anomaly count, selected observed/expected temperature and residual, virtual WAN status and actual SQLite queue totals. Unsupported loss, SAIDI, customer outage counts and probability figures have been removed from the executive view. A received-sample temperature chart shows selected-site observed versus expected readings; it resets with the scenario and does not fabricate history.
+Ambient conditions and load evolve smoothly with noise. Expected oil temperature is `ambient + 15 + 0.006 * load²`. Cooling failure adds thermal excess and vibration; overload adds correlated thermal excess, sag and vibration. Equations are illustrative assumptions, not calibrated transformer physics. Actual CPU Isolation Forest scores thermal residual, load, vibration and voltage against synthetic training data. Scores are not fault probabilities or severity estimates.
 
-The executive map uses the same fictional geographic points and offline Natural Earth coastline as the original demo, joined to backend sites by numeric site ID. The public map asset is generated by `node scripts/export_fleet_map.mjs`; regenerate it when changing `frontend/src/geography.js` or its coastline. A test ensures the generated asset matches the original geography. These are illustrative positions, not utility infrastructure data.
+One browser state receives `/api/state` and control responses. A monotonic `revision` and process `run_id` reject late snapshots and distinguish sample resets from restarts. Map/selector/table interactions update one selected asset. Both executive and live controls show stale status together during failures. Charts include only actually received samples. The Copilot captures the asset when a question is submitted and shows the API's captured telemetry separately from generated advice. A selection change during inference cannot relabel an old answer as a new asset.
 
-Snapshots include a process `run_id` and monotonically increasing `revision` independent of the resettable scenario sample number. The shared state rejects late older snapshots, preserves selection across refreshes/navigation, and marks both views stale together if fetching fails. A Copilot request captures the selected site when submitted, so changing the selector during inference cannot relabel its response as another site. The response's sample number identifies its captured telemetry even while the live feed advances.
+Local questions use actual server-side Ollama Qwen with CPU requested. Fallback is explicit; operational requests are blocked before inference. Small model responses remain unvalidated and can misinterpret evidence. No additional live Qwen benchmark is implied by automated mocked tests.
 
-Optional regression rehearsal: `node scripts/check_executive_sync.cjs` against the running preview (`DEMO_BROWSER_URL` defaults to `http://127.0.0.1:5180`). It compares executive/live rows and metrics with the same snapshot, exercises scenario modes and site selection, verifies trend points, checks stale/recovery behavior and tests an in-flight Copilot selection change with a mocked model response. It does not require another live Ollama call.
+### Live regional weather
+
+Executive and weather pages include real [Open-Meteo](https://open-meteo.com/en/docs) current weather-model estimates for eight Metro Manila city centres. They are not substation measurements, official PAGASA warnings or live radar. Source/model time and fetch time appear in Asia/Manila time; weather stays separate from seeded telemetry.
+
+Each location is cached for ten minutes; failures retry no more than once per minute. The UI distinguishes current, stale and unavailable data without generating fallback weather. Only allowlisted public coordinates are sent; no asset telemetry or questions are transmitted. Actual internet remains necessary when the demo WAN switch is offline.
+
+The public endpoint is for evaluation/prototyping under [provider terms](https://open-meteo.com/en/pricing). For commercial/promotional use, supply licensed `OPEN_METEO_API_KEY` to the backend process, enabling the customer endpoint without exposing the key in the browser. No subscription was purchased. Restart the backend after configuration changes; `.env` is not loaded automatically.
+
+### Browser regression checks
+
+With both services running, optional checks require Playwright available to Node and installed Microsoft Edge:
+
+```powershell
+node scripts/check_part_inspection.cjs
+node scripts/check_executive_sync.cjs
+node scripts/check_weather.cjs
+```
+
+Checks default to `http://127.0.0.1:5180`; set `DEMO_BROWSER_URL` to change the base URL. They use real mesh clicks/shared telemetry and mocked failure/model responses where appropriate. They write local evidence to `output/`. The separate `check_agenticops.cjs` check makes one actual local Qwen request.
+
+For concurrent demos, set `DEMO_BACKEND_URL` before starting Vite to override the default backend proxy (`http://127.0.0.1:8000`) and use a matching backend port. Use a separate `DEMO_DB` to preserve another session's event history. See [integration validation](docs/AGENTICOPS_INTEGRATION.md).

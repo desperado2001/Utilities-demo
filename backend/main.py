@@ -7,6 +7,7 @@ import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from uuid import uuid4
+from pathlib import Path
 
 import httpx
 import numpy as np
@@ -14,6 +15,9 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from sklearn.ensemble import IsolationForest
 from backend.weather import Weather, LOCATIONS
+
+
+ASSETS = json.loads((Path(__file__).resolve().parents[1] / "frontend/src/data/asset-registry.json").read_text(encoding="utf-8"))
 
 
 class Engine:
@@ -71,7 +75,7 @@ class Engine:
             now = datetime.now(timezone.utc).isoformat()
             self.sites = []
             for i, (value, prediction, score) in enumerate(zip(values, predictions, scores), 1):
-                site = dict(id=i, name=f"SIM Substation {i:03}", temperature=round(value[0], 1), load=round(value[1], 1), vibration=round(value[2], 2), voltage=round(value[3], 1), ambient=round(float(ambient[i-1]), 1), expected_temperature=round(float(expected[i-1]), 1), thermal_residual=round(float(value[0]-expected[i-1]), 1), synthetic=True, sample=self.step, anomaly=bool(prediction == -1), score=round(float(score), 4), timestamp=now)
+                site = dict(**ASSETS[i-1], temperature=round(value[0], 1), load=round(value[1], 1), vibration=round(value[2], 2), voltage=round(value[3], 1), ambient=round(float(ambient[i-1]), 1), expected_temperature=round(float(expected[i-1]), 1), thermal_residual=round(float(value[0]-expected[i-1]), 1), sample=self.step, anomaly=bool(prediction == -1), score=round(float(score), 4), timestamp=now)
                 self.sites.append(site)
                 if site["anomaly"]:
                     self.db.execute("INSERT INTO events(id,payload) VALUES (?,?)", (str(uuid4()), json.dumps(site)))

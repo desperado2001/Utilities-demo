@@ -6,7 +6,7 @@ test('100 fictional locations are stable, unique and within the close-up',()=>{
  for(let id=1;id<=100;id++){
   const loc=locationFor(id);assert.deepEqual(loc,locationFor(id));
   assert.ok(loc.longitude>w&&loc.longitude<e&&loc.latitude>s&&loc.latitude<n);
-  assert.match(loc.label,/^SIM /);positions.add(`${loc.longitude},${loc.latitude}`);
+  assert.match(loc.label,/^TX-[A-Z]+-[0-9]{4}/);positions.add(`${loc.longitude},${loc.latitude}`);
  }
  assert.equal(positions.size,100);
 });

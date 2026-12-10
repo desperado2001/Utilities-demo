@@ -23,7 +23,7 @@ let activeBrowser;
  await page.fill('#live-question','Close breaker now');await page.click('#live-ask');
  await page.waitForFunction(()=>document.querySelector('#live-answer').textContent.includes('Safety policy'));
  await page.getByRole('button',{name:'AgenticOps Copilot',exact:true}).click();
- const nativeInput=page.getByPlaceholder("Ask Splunk AgenticOps (e.g. 'Investigate TX-QC-4412')...");
+ const nativeInput=page.getByPlaceholder("Ask local Qwen about the selected asset...");
  await nativeInput.fill('Close breaker now');
  await nativeInput.press('Enter');
  await page.getByText('Safety policy',{exact:true}).last().waitFor();

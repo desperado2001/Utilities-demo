@@ -10,7 +10,7 @@
    <p id="weather-status" role="status">Connecting to weather provider...</p>
    <div id="weather-readings" style="display:flex;gap:24px;flex-wrap:wrap;margin:14px 0"></div>
    <p id="weather-time" style="font-size:12px"></p>
-   <p style="font-size:12px">Weather data: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0). Auto-refresh every 10 minutes. Real internet is required, independently of the demo WAN switch. Synthetic telemetry and scripted storm scenarios remain independent.</p><p id="weather-scenario-note" style="margin-top:12px;font-weight:700;color:#8a5300">Illustrative scenario panels below: outage predictions, wind-gust figures and radar overlays are scripted and do not use the live weather feed.</p>`;
+   <p style="font-size:12px">Weather data: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0). Auto-refresh every 10 minutes. Real internet is required, independently of the demo WAN switch. Synthetic substation scenarios remain independent.</p><p id="weather-scenario-note" style="margin-top:12px;font-weight:700;color:#8a5300">Illustrative scenario panels below: outage predictions, wind-gust figures and radar overlays are scripted and do not use the live weather feed.</p>`;
   const el=id=>host.querySelector('#'+id);
   const locations=[['quezon_city','Quezon City'],['marikina','Marikina'],['manila','Manila'],['pasig','Pasig'],['makati','Makati'],['taguig','Taguig'],['caloocan','Caloocan'],['paranaque','Paranaque']];
   el('weather-location').replaceChildren(...locations.map(([id,name])=>new Option(name,id)));
@@ -19,9 +19,7 @@
    if(slot && host.parentElement!==slot)slot.append(host);
    if(!document.body.contains(host)){host.hidden=true;document.body.append(host);}
    if(slot)host.hidden=false;
-   const note=document.getElementById('utility-executive-slot')
-    ? 'Other reference pages contain scripted storm and outage scenarios. The executive fleet metrics use the shared synthetic backend; weather does not drive its readings.'
-    : 'Illustrative scenario panels below: outage predictions, wind-gust figures and radar overlays are scripted and do not use the live weather feed.';
+   const note='Weather is external model context. Asset ML anomalies and virtual WAN events are synthetic; no outage prediction or radar feed is inferred.';
    if(el('weather-scenario-note').textContent!==note)el('weather-scenario-note').textContent=note;
   };
   new MutationObserver(attach).observe(document.getElementById('root'),{childList:true,subtree:true});attach();

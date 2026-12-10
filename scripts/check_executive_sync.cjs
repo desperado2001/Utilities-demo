@@ -58,7 +58,7 @@ const base=process.env.DEMO_BROWSER_URL||'http://127.0.0.1:5180';
   await page.evaluate(()=>{window.pendingSiteAnswer=window.utilityBridge.ask('Inspection priorities');});
   await page.selectOption('#exec-site','1');
   const answer=await page.evaluate(()=>window.pendingSiteAnswer);
-  if(requestedSite!==2||!answer.content.startsWith('SYNTHETIC SITE 2'))throw Error('Copilot did not retain requested site identity');
+  if(requestedSite!==2||!answer.content.startsWith('SYNTHETIC ASSET TX-PG-4413'))throw Error('Copilot did not retain requested site identity');
   await page.unroute('**/api/analyze');
   await page.route('**/api/state',route=>route.fulfill({status:503,body:'Test backend unavailable'}));
   await page.waitForFunction(()=>window.utilityState.getState().stale);

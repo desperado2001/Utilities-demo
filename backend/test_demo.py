@@ -140,3 +140,13 @@ def test_revision_stays_monotonic_across_scenario_reset(client):
     reset=client.post('/api/scenario',json={'mode':'cooling_failure','seed':42}).json()
     assert reset['sample']==1 and reset['revision']>before['revision']
     assert reset['run_id']==before['run_id']
+
+def test_asset_identity_catalog_is_unique_stable_and_fictional(client):
+    fleet=client.post('/api/controls',json={'sites':100,'wan':True}).json()['sites']
+    for key in ['asset_id','substation_id','feeder_id']:
+        assert len({site[key] for site in fleet})==100
+    assert fleet[0]['asset_id']=='TX-QC-4412' and fleet[0]['area']=='Diliman'
+    assert fleet[0]['substation_id']=='SUB-DILIMAN-01'
+    assert all(site['synthetic'] and site['asset_id'] in site['name'] for site in fleet)
+    reset=client.post('/api/scenario',json={'seed':7,'mode':'overload'}).json()['sites']
+    assert [(s['id'],s['asset_id'],s['latitude'],s['longitude']) for s in reset]==[(s['id'],s['asset_id'],s['latitude'],s['longitude']) for s in fleet]
