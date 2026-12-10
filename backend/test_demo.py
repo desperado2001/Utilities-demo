@@ -134,3 +134,9 @@ def test_safety_policy_never_calls_model(client, monkeypatch):
     response=client.post('/api/analyze',json={'site_id':1,'question':'Close breaker now'}).json()
     assert response['source'] == 'Safety policy'
     assert 'no action was taken' in response['text']
+
+def test_revision_stays_monotonic_across_scenario_reset(client):
+    before=client.get('/api/state').json()
+    reset=client.post('/api/scenario',json={'mode':'cooling_failure','seed':42}).json()
+    assert reset['sample']==1 and reset['revision']>before['revision']
+    assert reset['run_id']==before['run_id']

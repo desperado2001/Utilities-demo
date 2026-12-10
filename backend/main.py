@@ -22,6 +22,8 @@ class Engine:
         self.seed = 42
         self.mode = "normal"
         self.step = 0
+        self.revision = 0
+        self.run_id = str(uuid4())
         self.rng = np.random.default_rng(self.seed)
         self.model = IsolationForest(n_estimators=64, contamination=0.02, random_state=42, n_jobs=1)
         train_rng = np.random.default_rng(1042)
@@ -39,6 +41,7 @@ class Engine:
     def tick(self):
         with self.lock:
             self.step += 1
+            self.revision += 1
             ids = np.arange(self.count)
             ambient = 30 + 2 * np.sin(self.step / 40 + ids / 8)
             load = 61 + 9 * np.sin(self.step / 15 + ids / 4) + self.rng.normal(0, 0.7, self.count)
@@ -85,7 +88,7 @@ class Engine:
         with self.lock:
             pending = self.db.execute("SELECT count(*) FROM events WHERE synced=0").fetchone()[0]
             synced = self.db.execute("SELECT count(*) FROM events WHERE synced=1").fetchone()[0]
-            return dict(seed=self.seed, mode=self.mode, sample=self.step, synthetic=True, read_only=True, sites=self.sites, wan=self.wan, pending=pending, synced=synced, sync_mode="Simulated central receipt (SQLite)", ml="Actual CPU Isolation Forest • synthetic training data")
+            return dict(revision=self.revision, run_id=self.run_id, seed=self.seed, mode=self.mode, sample=self.step, synthetic=True, read_only=True, sites=self.sites, wan=self.wan, pending=pending, synced=synced, sync_mode="Simulated central receipt (SQLite)", ml="Actual CPU Isolation Forest • synthetic training data")
 
 
 engine = None

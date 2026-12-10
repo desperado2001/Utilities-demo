@@ -1,6 +1,7 @@
 /* Same-origin bridge: synthetic observations and inspection advice only. */
 (() => {
-  let selected = 1, snapshot = null, busy = false;
+  let busy = false, request = 0;
+  const store=window.utilityState;
   async function api(path, body) {
     const response = await fetch('/api/' + path, body === undefined ? {} : {
       method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
@@ -10,6 +11,7 @@
   }
   window.utilityBridge = {
     async ask(question) {
+      const selected=store.getState().selected;
       const result = await api('analyze', {site_id:selected, target:'local', question});
       const s=result.telemetry;
       const evidence=s ? `Sample ${s.sample}: observed ${s.temperature} C; expected ${s.expected_temperature} C; residual ${s.thermal_residual} C; load ${s.load}%; ML score ${s.score}.\n\n` : '';
@@ -42,7 +44,7 @@
       <div class="scroll"><table><thead><tr><th>Site</th><th>Load %</th><th>Ambient °C</th><th>Expected / observed °C</th><th>Residual °C</th><th>ML score</th><th>Assessment</th></tr></thead><tbody id="live-rows"></tbody></table></div></div>
       <div class="live-card"><label>Inspection question <input id="live-question" maxlength="1500" size="55" value="Explain this site's thermal residual and inspection priorities."></label>
       <button id="live-ask">Ask local Qwen (CPU)</button><p id="live-answer" aria-live="polite"></p></div>
-      <p><strong>Illustrative reference workspace below:</strong> its KPI, weather, outages, loss estimates, charts, assets and event feed are scripted reference content, independent of live telemetry above. Its Copilot uses the selected live site above. Splunk / DSDL / SOAR / SSO references are simulations. Approval buttons never execute actions.</p>`;
+      <p>The executive command, fleet selection and telemetry table share this backend snapshot. Other navigation pages retain labeled reference scenarios. Splunk / DSDL / SOAR / SSO are simulations; approval buttons never execute actions.</p>`;
     // Keep live intelligence inside the uploaded executive workspace, including after navigation.
     const attach = () => {
       const slot = document.getElementById('utility-slot');
@@ -58,9 +60,13 @@
     ribbon.style.cssText='position:sticky;top:0;z-index:60;background:#fff3d8;color:#654100;padding:8px 16px;font:12px system-ui;text-align:center';
     document.body.prepend(ribbon);
     const el = id => document.getElementById(id);
-    function show(state) {
-      snapshot = state;
-      if (!state.sites.some(s=>s.id===selected)) selected = state.sites[0].id;
+    store.subscribe(({snapshot:state,selected,stale,error}) => {
+      el('live-error').textContent=error;
+      if(!state)return;
+      host.dataset.revision=state.revision;
+      host.dataset.sample=state.sample;
+      host.dataset.selected=selected;
+      host.dataset.stale=String(stale);
       el('live-status').textContent = `LIVE synthetic sample ${state.sample} · seed ${state.seed} · ${state.mode} · ${state.sites.length} sites · ${state.sites.filter(s=>s.anomaly).length} ML anomalies · WAN ${state.wan?'online':'offline'} · ${state.pending} pending / ${state.synced} simulated receipts`;
       if (el('live-site').options.length !== state.sites.length) {
         el('live-site').replaceChildren(...state.sites.map(s=>new Option(s.name,s.id)));
@@ -69,27 +75,33 @@
       // Numeric fields and locally generated site names only; model output uses textContent.
       el('live-rows').replaceChildren(...state.sites.map(s=>{
         const row = document.createElement('tr');
+        row.dataset.site=s.id;row.dataset.temperature=s.temperature;row.dataset.score=s.score;
+        if(s.id===selected)row.style.background='#ebf4fc';
         [s.name,s.load,s.ambient,`${s.expected_temperature} / ${s.temperature}`,s.thermal_residual,s.score,s.anomaly?'Review anomaly':'Within learned baseline'].forEach(value=>{
           const cell=document.createElement('td');cell.textContent=value;row.append(cell);
         });
         return row;
       }));
-      el('live-error').textContent='';
-    }
+      if(stale)el('live-status').textContent='STALE - '+el('live-status').textContent;
+    });
     async function action(path,body) {
-      try {show(await api(path,body));} catch(error) {el('live-error').textContent=`${error.message}. Displayed data is stale; no action occurred.`;}
+      const version=++request;
+      try {store.apply(await api(path,body),version);} catch(error) {store.fail(`${error.message}. Displayed data is stale; no action occurred.`,version);}
     }
     el('live-reset').onclick=()=>{
       const seed=Number(el('live-seed').value);
       if(!Number.isInteger(seed)||seed<0||seed>2147483647){el('live-error').textContent='Enter an integer seed from 0 to 2147483647.';return;}
       action('scenario',{seed,mode:el('live-mode').value});
     };
-    el('live-wan').onclick=()=>{if(snapshot)action('controls',{sites:snapshot.sites.length,wan:!snapshot.wan});};
-    el('live-site').onchange=()=>{selected=Number(el('live-site').value);el('live-answer').textContent='';};
+    el('live-wan').onclick=()=>{const {snapshot}=store.getState();if(snapshot)action('controls',{sites:snapshot.sites.length,wan:!snapshot.wan});};
+    el('live-site').onchange=()=>store.select(Number(el('live-site').value));
+    let answerSite=store.getState().selected;
+    store.subscribe(({selected})=>{if(selected!==answerSite){answerSite=selected;el('live-answer').textContent='';}});
     el('live-ask').onclick=async()=>{
+      const answerSite=store.getState().selected;
       el('live-ask').disabled=true;
       el('live-answer').textContent='Waiting for local CPU inference…';
-      try {const answer=await window.utilityBridge.ask(el('live-question').value);el('live-answer').textContent=`${answer.agentName}\n${answer.content}`;}
+      try {const answer=await window.utilityBridge.ask(el('live-question').value);if(store.getState().selected!==answerSite)return;el('live-answer').textContent=`${answer.agentName}\n${answer.content}`;}
       catch(error){el('live-answer').textContent=`${error.message}. No inference occurred.`;}
       finally{el('live-ask').disabled=false;}
     };
