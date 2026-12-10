@@ -54,7 +54,7 @@
     new MutationObserver(attach).observe(document.getElementById('root'), {childList:true,subtree:true});
     attach();
     const ribbon=document.createElement('div');
-    ribbon.textContent='SYNTHETIC / READ-ONLY - Splunk, SOAR, SSO and non-live panels are illustrative. No operations executed.';
+    ribbon.textContent='SYNTHETIC SUBSTATIONS + LIVE REGIONAL WEATHER / READ-ONLY - Splunk, SOAR, SSO and non-live panels are illustrative. No operations executed.';
     ribbon.style.cssText='position:sticky;top:0;z-index:60;background:#fff3d8;color:#654100;padding:8px 16px;font:12px system-ui;text-align:center';
     document.body.prepend(ribbon);
     const el = id => document.getElementById(id);

@@ -37,3 +37,11 @@ Optional browser rehearsal requires Playwright available to Node and installed M
 ## Git isolation
 
 Started from `2549986` on `feature/meralco-edge-ai`, matching the fetched remote branch. Created `feature/agenticops-seeded-telemetry`. Pre-existing modifications to `docs/VALIDATION.md` and untracked benchmark notes, script and output were preserved and excluded from this task's commit. No changes were made under project `sources/`.
+
+## Live weather update - December 10, 2026
+
+Added `backend/weather.py`, `backend/test_weather.py`, `frontend/public/weather-bridge.js` and `scripts/check_weather.cjs`. The backend provides eight allowlisted city-centre locations, HTTPS fetching, ten-minute per-location caching, serialized upstream requests, one-minute failure backoff, unit/value/timestamp validation, and explicit stale/unavailable states. Optional `OPEN_METEO_API_KEY` uses the provider's licensed customer endpoint without exposing the key. The UI mounts a persistent weather card in executive and outage views, shows attribution and Manila timestamps, and distinguishes real external model estimates from scripted storm/radar/outage panels. Live weather does not affect the synthetic telemetry or model training.
+
+Verification: all 22 backend tests and six frontend tests passed; Vite production build passed with the existing bundle warning. Weather tests cover caching, allowlisted locations, unavailable responses, retry backoff, stale cache labels, malformed values/units/old timestamps and server-only key handling. A real upstream request returned Quezon City model time `2026-12-10T09:15:00+08:00`: temperature 28 C, humidity 75%, precipitation 0 mm, wind 3.4 km/h, gusts 13.3 km/h. These are a recorded verification sample, not a current weather claim for later readers.
+
+Headless Edge verified actual Quezon City and Pasig weather, navigation between executive/outage pages, model/fetch timestamps, and a simulated API-unavailable response clearing old location readings. No browser errors occurred. Local evidence: `output/weather-browser-check.json` and `output/agenticops-live-weather.png`. The screenshot/result files and prior benchmark work remain outside the commit. The public feed was tested; the licensed customer endpoint was tested with a mocked key/response only.

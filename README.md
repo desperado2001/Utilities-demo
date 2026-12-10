@@ -103,3 +103,11 @@ The same backend `/api/analyze` endpoint serves both dashboards. Local requests 
 For concurrent demos, set `DEMO_BACKEND_URL` before starting Vite to override its default `http://127.0.0.1:8000` proxy, and select a matching backend port. This variable belongs to the Vite server process, not browser configuration. Use a separate `DEMO_DB` for rehearsal if you want to preserve another session's event history.
 
 See [AgenticOps integration and validation](docs/AGENTICOPS_INTEGRATION.md) for exact checks, source fingerprint and limitations.
+
+## Live regional weather
+
+Executive Command and Outage & Weather Ops now include live external weather for eight public Metro Manila city centres, using the server-side `GET /api/weather?location=quezon_city` bridge to [Open-Meteo](https://open-meteo.com/en/docs). Readings include temperature, relative humidity, precipitation, wind, gusts and WMO weather condition. These are current **weather-model estimates**, not actual substation sensor measurements, official PAGASA alerts or live radar. Source/model time and fetch time appear in Asia/Manila time. City selection is independent of the synthetic fleet and reference franchise filter.
+
+Each location is cached for ten minutes; failed refreshes retry no more than once per minute. The UI distinguishes current, stale and unavailable responses. Cached readings retain their original timestamps. No random fallback weather is generated. Only eight allowlisted public coordinates are sent to the provider; no utility telemetry or user question is transmitted. Real internet is required even when the demo's simulated WAN is offline. Synthetic scenarios remain seeded and unchanged by real weather.
+
+The default public endpoint is suitable for evaluation/prototyping under the [provider's current pricing terms](https://open-meteo.com/en/pricing). For commercial deployment or promotional use, configure a licensed `OPEN_METEO_API_KEY` in the backend process; this switches to the dedicated customer endpoint and keeps the key out of the browser. No subscription was purchased or key supplied. Attribution is displayed in the weather card. Restart the backend after configuration changes; `.env` is not loaded automatically.

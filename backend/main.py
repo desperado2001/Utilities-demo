@@ -13,6 +13,7 @@ import numpy as np
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from sklearn.ensemble import IsolationForest
+from backend.weather import Weather, LOCATIONS
 
 
 class Engine:
@@ -94,6 +95,7 @@ engine = None
 async def lifespan(app):
     global engine
     engine = Engine(os.getenv("DEMO_DB", "events.db"))
+    app.state.weather = Weather()
     async def loop():
         while True:
             await asyncio.sleep(2)
@@ -201,3 +203,10 @@ async def analyze(body: Question):
             return dict(source=source, text=result, telemetry=site)
     except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
         return dict(source="fallback", reason="Model unavailable, timed out or returned an invalid response", text=fallback)
+
+
+@app.get("/api/weather")
+async def weather(location: str = "quezon_city"):
+    if location not in LOCATIONS:
+        raise HTTPException(422, "Unknown weather location")
+    return await app.state.weather.current(location)
